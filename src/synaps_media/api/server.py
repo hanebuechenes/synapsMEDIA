@@ -39,232 +39,327 @@ def web_ui() -> str:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>synapsMEDIA · :8101</title>
+  <title>synapsMEDIA · 19" Rack</title>
   <style>
-    :root { --bg:#0d1015; --panel:#151a22; --line:#263040; --txt:#e6edf3; --mut:#8b949e; --acc:#4ea1ff; --ok:#3fb950; --warn:#d29922; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--txt); }
-    header { display:flex; justify-content:space-between; align-items:center; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--panel); }
-    h1 { margin:0; font-size:15px; letter-spacing:.04em; }
-    .meta { font-size:12px; color:var(--mut); }
-    .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding:14px 18px 0; }
-    .card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; }
-    .k { font-size:11px; color:var(--mut); text-transform:uppercase; }
-    .v { font-size:20px; margin-top:4px; font-weight:700; }
-    .ok { color:var(--ok); } .warn { color:var(--warn); }
-    .wrap { display:grid; grid-template-columns:1.4fr 1fr; gap:12px; padding:14px 18px 18px; }
-    table { width:100%; border-collapse:collapse; font-size:12px; }
-    th,td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-    th { color:var(--mut); font-weight:600; }
-    button { background:#1f2937; color:var(--txt); border:1px solid var(--line); border-radius:4px; padding:5px 10px; cursor:pointer; font-family:inherit; font-size:12px; }
-    button:hover { border-color:var(--acc); }
-    .pill { display:inline-block; padding:1px 6px; border-radius:999px; font-size:11px; border:1px solid var(--line); }
-    @media (max-width:960px) { .grid{grid-template-columns:repeat(2,1fr);} .wrap{grid-template-columns:1fr;} }
+    :root {
+      --bg: #0b0d10;
+      --rack: #11151b;
+      --slot: #161b22;
+      --line: #262e39;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #3fb950;
+      --warn: #d29922;
+      --danger: #f85149;
+      --link: #58a6ff;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: 13px;
+    }
+    .rack-wrap { max-width: 1480px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .rack-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      background: var(--rack); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px;
+    }
+    .rack-title { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .04em; }
+    .led { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .led.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 8px; }
+    .kpi { background: var(--rack); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+    .kpi-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .kpi-val { font-family: var(--mono); font-size: 18px; font-weight: 700; margin-top: 2px; color: var(--accent); }
+    .rack-grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; }
+    .panel { background: var(--rack); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .panel-title { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+    .meta { color: var(--muted); font-size: 11px; font-family: var(--mono); }
+    .row-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    input, select, textarea, button {
+      background: var(--slot); color: var(--text); border: 1px solid var(--line);
+      border-radius: 4px; padding: 5px 8px; font-size: 12px; font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 54px; font-family: var(--mono); font-size: 11px; }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { border-color: var(--link); }
+    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
+    button.danger { border-color: #6e2b2b; color: #ffa198; }
+    .yt-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+    .c-3 { grid-column: span 3; } .c-4 { grid-column: span 4; } .c-6 { grid-column: span 6; } .c-8 { grid-column: span 8; } .c-12 { grid-column: span 12; }
+    .field { display: flex; flex-direction: column; gap: 3px; }
+    .field > span { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .chk { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); padding-top: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 6px 6px; text-align: left; vertical-align: middle; }
+    th { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .pill { display: inline-block; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); background: var(--slot); font-family: var(--mono); font-size: 10px; }
+    .ok { color: var(--accent); } .err { color: var(--danger); }
+    @media (max-width: 1024px) {
+      .kpi-strip, .rack-grid-2 { grid-template-columns: 1fr; }
+      .c-3, .c-4, .c-6, .c-8 { grid-column: span 12; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div><strong>synapsMEDIA</strong> <span class="meta">10.1.1.190:8101 · synaps_media</span></div>
-    <div><button onclick="refreshAll()">Refresh</button></div>
-  </header>
-  <section class="grid">
-    <div class="card"><div class="k">DB / API</div><div id="kpi-health" class="v">…</div></div>
-    <div class="card"><div class="k">Queued Clips</div><div id="kpi-queued" class="v">…</div></div>
-    <div class="card"><div class="k">Posts / Targets</div><div id="kpi-posts" class="v">…</div></div>
-    <div class="card"><div class="k">YT Views Total</div><div id="kpi-views" class="v">…</div></div>
-  </section>
-  <section class="wrap">
-    <div class="card">
-      <div class="k" style="margin-bottom:8px;">Posts &amp; Kanal-Targets</div>
-      <table><thead><tr><th>Titel / Slug</th><th>Kanal</th><th>Ext-ID</th><th>Status</th></tr></thead><tbody id="tbl-posts"></tbody></table>
-    </div>
-    <div class="card">
-      <div class="k" style="margin-bottom:8px;">Interaktionen (Aggregiert)</div>
-      <table><thead><tr><th>Kanal</th><th>Typ</th><th>Summe</th><th>Events</th></tr></thead><tbody id="tbl-stats"></tbody></table>
-    </div>
-  </section>
+  <div class="rack-wrap">
+    <header class="rack-bar">
+      <div class="rack-title">
+        <span class="led" id="api-led"></span>
+        <span>synapsMEDIA</span>
+        <span class="meta">10.1.1.190:8101 · synaps_media</span>
+      </div>
+      <div class="row-actions">
+        <button type="button" onclick="refreshAll()">Refresh Rack</button>
+      </div>
+    </header>
 
-    <section class="card" id="yt-studio-card" style="grid-column: 1 / -1; margin-top: 16px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+    <section class="kpi-strip">
+      <div class="kpi"><div class="kpi-lbl">DB / API</div><div class="kpi-val" id="kpi-health">...</div></div>
+      <div class="kpi"><div class="kpi-lbl">Queued Clips</div><div class="kpi-val" id="kpi-queue">...</div></div>
+      <div class="kpi"><div class="kpi-lbl">Posts / Targets</div><div class="kpi-val" id="kpi-posts">...</div></div>
+      <div class="kpi"><div class="kpi-lbl">YT Views Total</div><div class="kpi-val" id="kpi-yt-views">...</div></div>
+    </section>
+
+    <div class="rack-grid-2">
+      <section class="panel">
+        <div class="panel-head"><span class="panel-title">Posts &amp; Kanal-Targets</span></div>
+        <table id="posts-table"><thead><tr><th>Titel / Slug</th><th>Kanal</th><th>Ext-ID</th><th>Status</th></tr></thead><tbody></tbody></table>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><span class="panel-title">Interaktionen (Aggregiert)</span></div>
+        <table id="summary-table"><thead><tr><th>Kanal</th><th>Typ</th><th>Summe</th><th>Events</th></tr></thead><tbody></tbody></table>
+      </section>
+    </div>
+
+    <section class="panel" id="yt-studio-rack">
+      <div class="panel-head">
         <div>
-          <h2 style="margin:0;">YouTube Studio</h2>
-          <div id="yt-auth-meta" class="meta">Lade Channel-Status...</div>
+          <span class="panel-title">YouTube Studio · Upload &amp; Channel Rack</span>
+          <span class="meta" id="yt-auth-meta" style="margin-left:8px;">Lade Channel-Status...</span>
         </div>
-        <div style="display:flex;gap:8px;">
+        <div class="row-actions">
           <button type="button" onclick="syncYtStats()">Stats Sync</button>
-          <button type="button" onclick="loadYtData()">Videos Reload</button>
+          <button type="button" onclick="loadYtVideos()">Videos Reload</button>
+          <button type="button" onclick="loadMediaCandidates()">Scan Media</button>
         </div>
       </div>
-      <form id="yt-upload-form" onsubmit="uploadYtVideo(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px;">
-        <input id="yt-title" placeholder="Titel" required />
-        <input id="yt-file-path" placeholder="Lokaler Pfad (/opt/synapsMEDIA/exports/...)" required />
-        <select id="yt-privacy">
-          <option value="unlisted">unlisted</option>
-          <option value="private">private</option>
-          <option value="public">public</option>
-        </select>
-        <input id="yt-tags" placeholder="Tags (Komma-getrennt)" />
-        <input id="yt-desc" placeholder="Beschreibung" style="grid-column:1 / -2;" />
-        <button type="submit">Upload zu YouTube</button>
+
+      <form id="yt-upload-form" onsubmit="uploadYtVideo(event)" class="yt-grid">
+        <label class="field c-4"><span>Quelle (BINAURAL FLAC / MP4 / Clips)</span>
+          <select id="yt-candidate" onchange="onCandidatePick()"><option value="">-- Kandidaten laden --</option></select>
+        </label>
+        <label class="field c-5"><span>Lokaler Pfad</span>
+          <input id="yt-file-path" placeholder="/opt/synapsMEDIA/exports/.../video.mp4" required />
+        </label>
+        <label class="field c-3"><span>Cover / Visualizer (optional fuer FLAC)</span>
+          <input id="yt-cover-path" placeholder="/opt/synapsMEDIA/.../cover.png" />
+        </label>
+
+        <label class="field c-5"><span>Titel</span><input id="yt-title" placeholder="synapsBINAURAL ..." required /></label>
+        <label class="field c-2"><span>Privacy</span>
+          <select id="yt-privacy"><option value="unlisted">unlisted</option><option value="private">private</option><option value="public">public</option></select>
+        </label>
+        <label class="field c-2"><span>Category ID</span><input id="yt-category" value="10" /></label>
+        <label class="field c-3"><span>Playlist ID (opt.)</span><input id="yt-playlist" placeholder="PL..." /></label>
+
+        <label class="field c-6"><span>Tags (Komma-getrennt)</span><input id="yt-tags" placeholder="deeptechno, binaural, synapsLABS" /></label>
+        <label class="field c-4"><span>Publish At (ISO UTC, setzt private)</span><input id="yt-publish-at" placeholder="2027-01-10T18:00:00Z" /></label>
+        <label class="chk c-2"><input type="checkbox" id="yt-kids" /> Made for kids</label>
+
+        <label class="field c-10"><span>Beschreibung</span><textarea id="yt-desc" placeholder="Tracklist, Infos, Links..."></textarea></label>
+        <div class="field c-2" style="justify-content:flex-end;">
+          <button type="submit" class="primary">Upload / Publish</button>
+        </div>
       </form>
-      <div id="yt-msg" class="meta" style="margin-top:8px;"></div>
-      <table id="yt-videos-table" style="margin-top:10px;">
-        <thead><tr><th>Video</th><th>Privacy</th><th>Views</th><th>Likes</th><th>Comments</th><th>Aktionen</th></tr></thead>
+      <div class="meta" id="yt-msg" style="margin-top:6px;"></div>
+
+      <table id="yt-videos-table" style="margin-top:8px;">
+        <thead><tr><th>Video</th><th>Titel Edit</th><th>Privacy</th><th>Tags</th><th>Stats (V/L/C)</th><th>Aktionen</th></tr></thead>
         <tbody></tbody>
       </table>
     </section>
-    <section class="card" id="exports-card" style="grid-column: 1 / -1; margin-top: 16px;">
-      <h2>Export Bundles</h2>
-      <div id="exports-meta" class="meta"></div>
-      <table id="exports-table">
-        <thead>
-          <tr><th>Channel</th><th>Variant</th><th>LUFS</th><th>Duration</th><th>Audio</th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
+
+    <section class="panel" id="exports-card">
+      <div class="panel-head">
+        <span class="panel-title">Export Bundles</span>
+        <span class="meta" id="exports-meta"></span>
+      </div>
+      <table id="exports-table"><thead><tr><th>Bundle</th><th>Variante</th><th>LUFS</th><th>Duration</th><th>Audio</th></tr></thead><tbody></tbody></table>
     </section>
+  </div>
 
   <script>
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     async function refreshAll() {
-      const [hRes, pRes, sRes, eRes] = await Promise.all([
-        fetch('/health'), fetch('/api/v1/posts?limit=30'), fetch('/api/v1/interactions/summary'), fetch('/api/v1/exports?limit=15')
-      ]);
-      const h = await hRes.json();
-      const p = await pRes.json();
-      const s = await sRes.json();
-      const e = await eRes.json();
+      try {
+        const [hR, pR, sR, eR] = await Promise.all([
+          fetch('/health'), fetch('/api/v1/posts?limit=30'),
+          fetch('/api/v1/interactions/summary'), fetch('/api/v1/exports?limit=15'),
+        ]);
+        const h = await hR.json(), p = await pR.json(), s = await sR.json(), e = await eR.json();
+        const led = document.getElementById('api-led');
+        const hEl = document.getElementById('kpi-health');
+        hEl.textContent = h.db_ok ? 'OK' : 'ERR';
+        hEl.className = 'kpi-val ' + (h.db_ok ? 'ok' : 'err');
+        led.className = 'led' + (h.db_ok ? '' : ' warn');
+        const q = h.queue || {};
+        document.getElementById('kpi-queue').textContent = `${q.queued||0} / ${q.processing||0}`;
+        const items = p.items || [];
+        const tCount = items.reduce((acc, r) => acc + (r.targets||[]).length, 0);
+        document.getElementById('kpi-posts').textContent = `${items.length} / ${tCount}`;
+        const sumRows = s.items || [];
+        const ytViews = sumRows.filter(r => r.channel==='youtube' && r.interaction_type==='view').reduce((a,r)=>a+Number(r.total_value||0),0);
+        document.getElementById('kpi-yt-views').textContent = String(Math.round(ytViews));
 
-      const hEl = document.getElementById('kpi-health');
-      hEl.textContent = h.status.toUpperCase();
-      hEl.className = 'v ' + (h.db_ok ? 'ok' : 'warn');
-      document.getElementById('kpi-queued').textContent = `${h.queue?.queued ?? 0} / ${h.queue?.processing ?? 0}`;
-      document.getElementById('kpi-posts').textContent = `${p.count ?? 0} / ${p.target_count ?? 0}`;
+        const sBody = document.querySelector('#summary-table tbody');
+        sBody.innerHTML = sumRows.map(r => `<tr><td><span class="pill">${esc(r.channel)}</span></td><td>${esc(r.interaction_type)}</td><td>${esc(r.total_value)}</td><td>${esc(r.event_count)}</td></tr>`).join('') || '<tr><td colspan="4" class="meta">Keine Daten</td></tr>';
 
-      let views = 0;
-      const stBody = document.getElementById('tbl-stats');
-      stBody.innerHTML = '';
-      for (const row of (s.items || [])) {
-        if (row.channel === 'youtube' && row.interaction_type === 'view') views += Number(row.total_value || 0);
-        stBody.innerHTML += `<tr><td>${row.channel}</td><td>${row.interaction_type}</td><td>${row.total_value}</td><td>${row.event_count}</td></tr>`;
-      }
-      document.getElementById('kpi-views').textContent = views.toLocaleString('de-DE');
-
-      const pBody = document.getElementById('tbl-posts');
-      pBody.innerHTML = '';
-      for (const item of (p.items || [])) {
-        const targets = item.targets && item.targets.length ? item.targets : [{channel:'-', external_id:'-', status:item.status}];
-        for (const t of targets) {
-          pBody.innerHTML += `<tr>
-            <td><strong>${item.title}</strong><br><span class="meta">${item.brain_product_slug || ''}</span></td>
-            <td><span class="pill">${t.channel}</span></td>
-            <td>${t.external_id || '-'}</td>
-            <td>${t.status}</td>
-          </tr>`;
+        const pBody = document.querySelector('#posts-table tbody');
+        const pRows = [];
+        for (const r of items) {
+          for (const t of (r.targets||[])) {
+            pRows.push(`<tr><td><strong>${esc(r.title||r.brain_product_slug)}</strong><br><span class="meta">${esc(r.brain_product_slug||'')}</span></td><td><span class="pill">${esc(t.channel)}</span></td><td class="meta">${esc(t.external_id||'-')}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`);
+          }
         }
-      }
-      const exMeta = document.getElementById('exports-meta');
-      const exBody = document.querySelector('#exports-table tbody');
-      if (exMeta && exBody && e && Array.isArray(e.items)) {
-        exMeta.textContent = `${e.base} · ${e.items.length} Bundles`;
-        exBody.innerHTML = e.items.map(it => {
-          const m = it.meta || {};
-          const ch = m.target_channel || '-';
-          const vk = m.variant_key || it.name;
-          const lufs = m.target_lufs != null ? `${m.target_lufs} LUFS` : '-';
-          const dur = m.duration_ms != null ? `${Math.round(m.duration_ms / 1000)}s` : '-';
-          const audio = m.audio_file || (it.files || []).find(f => f.endsWith('.mp3')) || '';
-          const audioCell = audio
-            ? `<a href="/api/v1/exports/${encodeURIComponent(it.name)}/${encodeURIComponent(audio)}" download><span class="meta">${audio}</span></a>`
-            : '<span class="meta">-</span>';
-          return `<tr><td><span class="pill">${ch}</span></td><td>${vk}</td><td>${lufs}</td><td>${dur}</td><td>${audioCell}</td></tr>`;
-        }).join('');
+        pBody.innerHTML = pRows.join('') || '<tr><td colspan="4" class="meta">Keine Posts</td></tr>';
+
+        document.getElementById('exports-meta').textContent = `${e.base_dir||''} · ${e.count||0} Bundles`;
+        const eBody = document.querySelector('#exports-table tbody');
+        const eRows = [];
+        for (const b of (e.items||[])) {
+          const meta = b.meta || {};
+          const audio = (b.files||[]).find(f => f.endsWith('.mp3')) || '';
+          const dl = audio ? `<a href="/api/v1/exports/${encodeURIComponent(b.name)}/${encodeURIComponent(audio)}" download>${esc(audio)}</a>` : '-';
+          eRows.push(`<tr><td class="meta">${esc(b.name)}</td><td><span class="pill">${esc(meta.variant||'-')}</span></td><td class="meta">${esc(meta.target_lufs??'-')} LUFS</td><td class="meta">${esc(meta.duration_sec??'-')}s</td><td>${dl}</td></tr>`);
+        }
+        eBody.innerHTML = eRows.join('') || '<tr><td colspan="5" class="meta">Keine Exports</td></tr>';
+      } catch (err) {
+        document.getElementById('kpi-health').textContent = 'ERR';
       }
     }
-    refreshAll();
-    setInterval(refreshAll, 15000);
-  
-async function loadYtData() {
-  const meta = document.getElementById('yt-auth-meta');
-  const body = document.querySelector('#yt-videos-table tbody');
-  if (!meta || !body) return;
-  try {
-    const [stR, vR] = await Promise.all([
-      fetch('/api/v1/youtube/status'),
-      fetch('/api/v1/youtube/videos?limit=25'),
-    ]);
-    const st = await stR.json();
-    const v = await vR.json();
-    meta.textContent = st.authenticated
-      ? `Kanal: ${st.channel_title || st.channel_id} · Token OK`
-      : `Token fehlt/ungueltig (${st.token_file})`;
-    body.innerHTML = (v.items || []).map(it => `
-      <tr>
-        <td><a href="${it.url}" target="_blank" rel="noreferrer">${it.title}</a><br><span class="meta">${it.id}</span></td>
-        <td>
-          <select id="priv-${it.id}">
-            <option value="private" ${it.privacy_status==='private'?'selected':''}>private</option>
-            <option value="unlisted" ${it.privacy_status==='unlisted'?'selected':''}>unlisted</option>
-            <option value="public" ${it.privacy_status==='public'?'selected':''}>public</option>
-          </select>
-        </td>
-        <td>${it.views}</td><td>${it.likes}</td><td>${it.comments}</td>
-        <td style="display:flex;gap:6px;">
-          <button type="button" onclick="saveYtVideo('${it.id}', ${JSON.stringify(it.title)}, ${JSON.stringify(it.description || '')})">Save</button>
-          <button type="button" onclick="deleteYtVideo('${it.id}')">Del</button>
-        </td>
-      </tr>
-    `).join('');
-  } catch (err) {
-    meta.textContent = 'YouTube API Fehler: ' + err;
-  }
-}
-async function uploadYtVideo(ev) {
-  ev.preventDefault();
-  const msg = document.getElementById('yt-msg');
-  msg.textContent = 'Upload laeuft...';
-  const tags = document.getElementById('yt-tags').value.split(',').map(s => s.trim()).filter(Boolean);
-  const r = await fetch('/api/v1/youtube/upload', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      title: document.getElementById('yt-title').value,
-      file_path: document.getElementById('yt-file-path').value,
-      privacy_status: document.getElementById('yt-privacy').value,
-      description: document.getElementById('yt-desc').value,
-      tags,
-    }),
-  });
-  const data = await r.json();
-  msg.textContent = r.ok ? `Upload OK: ${data.url || data.id}` : `Fehler: ${data.detail || JSON.stringify(data)}`;
-  await loadYtData();
-}
-async function saveYtVideo(id, title, description) {
-  const privacy_status = document.getElementById('priv-' + id).value;
-  const r = await fetch('/api/v1/youtube/videos/' + encodeURIComponent(id), {
-    method: 'PATCH',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({title, description, privacy_status}),
-  });
-  document.getElementById('yt-msg').textContent = r.ok ? `Gespeichert: ${id}` : 'Update fehlgeschlagen';
-  await loadYtData();
-}
-async function deleteYtVideo(id) {
-  const r = await fetch('/api/v1/youtube/videos/' + encodeURIComponent(id), {method: 'DELETE'});
-  document.getElementById('yt-msg').textContent = r.ok ? `Geloescht: ${id}` : 'Delete fehlgeschlagen';
-  await loadYtData();
-}
-async function syncYtStats() {
-  const r = await fetch('/api/v1/youtube/sync-stats', {method: 'POST'});
-  const d = await r.json();
-  document.getElementById('yt-msg').textContent = `Stats Sync: ${d.synced_targets || 0} Targets`;
-  await Promise.all([refresh(), loadYtData()]);
-}
 
-loadYtData();
-</script>
+    async function loadMediaCandidates() {
+      const sel = document.getElementById('yt-candidate');
+      try {
+        const r = await fetch('/api/v1/media/candidates');
+        const d = await r.json();
+        const items = d.items || [];
+        sel.innerHTML = '<option value="">-- BINAURAL / Media Kandidaten (' + items.length + ') --</option>' +
+          items.map(it => `<option value="${esc(it.path)}">[${esc(it.kind)}] ${esc(it.name)} (${esc(it.size_mb)}MB)</option>`).join('');
+      } catch (_) {}
+    }
+    function onCandidatePick() {
+      const v = document.getElementById('yt-candidate').value;
+      if (!v) return;
+      document.getElementById('yt-file-path').value = v;
+      if (!document.getElementById('yt-title').value) {
+        const base = v.split('/').pop().replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        document.getElementById('yt-title').value = base;
+      }
+      if (v.toLowerCase().endsWith('.flac')) {
+        document.getElementById('yt-msg').textContent = 'Hinweis: FLAC ist Audio-only – bei Upload wird optionaler Cover/Visualizer-Pfad benoetigt (ffmpeg).';
+      }
+    }
+
+    async function loadYtVideos() {
+      const meta = document.getElementById('yt-auth-meta');
+      const body = document.querySelector('#yt-videos-table tbody');
+      try {
+        const [stR, vR] = await Promise.all([fetch('/api/v1/youtube/status'), fetch('/api/v1/youtube/videos?limit=25')]);
+        const st = await stR.json(), v = await vR.json();
+        meta.textContent = st.authenticated
+          ? `Kanal: ${st.channel_title || st.channel_id} · Token OK`
+          : `Token fehlt/ungueltig (${st.token_file})`;
+        body.innerHTML = (v.items||[]).map(it => `
+          <tr>
+            <td><a href="${esc(it.url)}" target="_blank" rel="noreferrer">${esc(it.id)}</a><br><span class="meta">${esc(it.duration||'')}</span></td>
+            <td><input id="t-${esc(it.id)}" value="${esc(it.title)}" style="width:100%;" /></td>
+            <td>
+              <select id="p-${esc(it.id)}">
+                <option value="private" ${it.privacy_status==='private'?'selected':''}>private</option>
+                <option value="unlisted" ${it.privacy_status==='unlisted'?'selected':''}>unlisted</option>
+                <option value="public" ${it.privacy_status==='public'?'selected':''}>public</option>
+              </select>
+            </td>
+            <td><input id="g-${esc(it.id)}" value="${esc((it.tags||[]).join(', '))}" style="width:100%;" /></td>
+            <td class="meta">${it.views} / ${it.likes} / ${it.comments}</td>
+            <td class="row-actions">
+              <button type="button" onclick="saveYtVideo('${esc(it.id)}', ${JSON.stringify(it.description||'')}, '${esc(it.category_id||'10')}')">Save</button>
+              <button type="button" class="danger" onclick="deleteYtVideo('${esc(it.id)}')">Del</button>
+            </td>
+          </tr>
+        `).join('') || '<tr><td colspan="6" class="meta">Keine Videos</td></tr>';
+      } catch (err) {
+        meta.textContent = 'YT Fehler: ' + err;
+      }
+    }
+
+    async function uploadYtVideo(ev) {
+      ev.preventDefault();
+      const msg = document.getElementById('yt-msg');
+      msg.textContent = 'Upload laeuft...';
+      const tags = document.getElementById('yt-tags').value.split(',').map(s => s.trim()).filter(Boolean);
+      const r = await fetch('/api/v1/youtube/upload', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          title: document.getElementById('yt-title').value,
+          file_path: document.getElementById('yt-file-path').value,
+          cover_path: document.getElementById('yt-cover-path').value || null,
+          description: document.getElementById('yt-desc').value,
+          tags,
+          privacy_status: document.getElementById('yt-privacy').value,
+          category_id: document.getElementById('yt-category').value || '10',
+          playlist_id: document.getElementById('yt-playlist').value || null,
+          publish_at: document.getElementById('yt-publish-at').value || null,
+          made_for_kids: document.getElementById('yt-kids').checked,
+        }),
+      });
+      const data = await r.json();
+      msg.textContent = r.ok ? `Upload OK: ${data.url || data.id}` : `Fehler: ${data.detail || JSON.stringify(data)}`;
+      await Promise.all([loadYtVideos(), refreshAll()]);
+    }
+
+    async function saveYtVideo(id, description, categoryId) {
+      const title = document.getElementById('t-' + id).value;
+      const privacy_status = document.getElementById('p-' + id).value;
+      const tags = document.getElementById('g-' + id).value.split(',').map(s => s.trim()).filter(Boolean);
+      const r = await fetch('/api/v1/youtube/videos/' + encodeURIComponent(id), {
+        method: 'PATCH', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ title, description, tags, privacy_status, category_id: categoryId }),
+      });
+      document.getElementById('yt-msg').textContent = r.ok ? `Gespeichert: ${id}` : 'Update fehlgeschlagen';
+      await loadYtVideos();
+    }
+
+    async function deleteYtVideo(id) {
+      const r = await fetch('/api/v1/youtube/videos/' + encodeURIComponent(id), {method: 'DELETE'});
+      document.getElementById('yt-msg').textContent = r.ok ? `Geloescht: ${id}` : 'Delete fehlgeschlagen';
+      await loadYtVideos();
+    }
+
+    async function syncYtStats() {
+      const r = await fetch('/api/v1/youtube/sync-stats', {method: 'POST'});
+      const d = await r.json();
+      document.getElementById('yt-msg').textContent = `Stats Sync: ${d.synced_targets || 0} Targets`;
+      await Promise.all([refreshAll(), loadYtVideos()]);
+    }
+
+    refreshAll();
+    loadMediaCandidates();
+    loadYtVideos();
+  </script>
 </body>
 </html>"""
-
 
 @app.get("/health")
 def health() -> dict[str, Any]:
@@ -560,35 +655,68 @@ def interactions_summary() -> dict[str, Any]:
     }
 
 
-class YouTubeUploadReq(BaseModel):
+class YouTubeUploadReqV2(BaseModel):
     title: str
     file_path: str
+    cover_path: str | None = None
     description: str = ""
     tags: list[str] = []
     privacy_status: str = "unlisted"
     category_id: str = "10"
+    playlist_id: str | None = None
+    publish_at: str | None = None
+    made_for_kids: bool = False
 
 
-class YouTubeUpdateReq(BaseModel):
+class YouTubeUpdateReqV2(BaseModel):
     title: str
     description: str = ""
     tags: list[str] = []
     privacy_status: str = "unlisted"
     category_id: str = "10"
+    made_for_kids: bool = False
 
 
-def _allowed_yt_file(file_path: str) -> _Path:
-    target = _Path(file_path).resolve()
-    roots = [
+def _media_roots() -> list[_Path]:
+    return [
         _Path(os.environ.get("SYNAPS_MEDIA_EXPORT_DIR", "/opt/synapsMEDIA/exports")).resolve(),
         _Path("/var/lib/synaps-media").resolve(),
         _Path("/mnt/nfs/musik").resolve(),
     ]
+
+
+def _allowed_media_file(file_path: str) -> _Path:
+    target = _Path(file_path).resolve()
+    roots = _media_roots()
     if not any(target == r or r in target.parents for r in roots):
         raise HTTPException(status_code=400, detail="File path outside allowed media roots")
     if not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="Media file not found")
     return target
+
+
+@app.get("/api/v1/media/candidates")
+def media_candidates(limit: int = 80) -> dict[str, Any]:
+    exts = {".mp4", ".mkv", ".webm", ".mov", ".flac", ".wav", ".mp3"}
+    found: list[dict[str, Any]] = []
+    for root in _media_roots():
+        if not root.exists():
+            continue
+        for p in root.rglob("*"):
+            if not p.is_file() or p.suffix.lower() not in exts:
+                continue
+            name_l = p.name.lower()
+            if "binaural" in name_l or "export" in str(p).lower() or p.suffix.lower() in {".mp4", ".mkv", ".flac"}:
+                st = p.stat()
+                found.append({
+                    "path": str(p),
+                    "name": p.name,
+                    "kind": "audio-flac" if p.suffix.lower() == ".flac" else p.suffix.lower().lstrip("."),
+                    "size_mb": round(st.st_size / (1024 * 1024), 1),
+                    "mtime": st.st_mtime,
+                })
+    found.sort(key=lambda x: x["mtime"], reverse=True)
+    return {"items": found[:limit]}
 
 
 @app.get("/api/v1/youtube/status")
@@ -605,23 +733,43 @@ def youtube_videos(limit: int = 25) -> dict[str, Any]:
 
 
 @app.post("/api/v1/youtube/upload")
-def youtube_upload(req: YouTubeUploadReq) -> dict[str, Any]:
-    target = _allowed_yt_file(req.file_path)
+def youtube_upload(req: YouTubeUploadReqV2) -> dict[str, Any]:
+    target = _allowed_media_file(req.file_path)
+    upload_path = target
+    if target.suffix.lower() == ".flac":
+        import subprocess
+        cover = _allowed_media_file(req.cover_path) if req.cover_path else None
+        if cover is None:
+            raise HTTPException(status_code=400, detail="FLAC requires cover_path (image) to render MP4 for YouTube")
+        remux_dir = _Path("/var/lib/synaps-media/yt_remux")
+        remux_dir.mkdir(parents=True, exist_ok=True)
+        upload_path = remux_dir / f"{target.stem}.mp4"
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-loop", "1", "-i", str(cover), "-i", str(target),
+                "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "320k", "-shortest", str(upload_path),
+            ],
+            check=True,
+        )
     try:
         return YouTubeConnector().upload_video(
-            file_path=target,
+            file_path=upload_path,
             title=req.title,
             description=req.description,
             tags=req.tags,
             privacy_status=req.privacy_status,
             category_id=req.category_id,
+            publish_at=req.publish_at,
+            made_for_kids=req.made_for_kids,
+            playlist_id=req.playlist_id,
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.patch("/api/v1/youtube/videos/{video_id}")
-def youtube_update(video_id: str, req: YouTubeUpdateReq) -> dict[str, Any]:
+def youtube_update(video_id: str, req: YouTubeUpdateReqV2) -> dict[str, Any]:
     try:
         return YouTubeConnector().update_video(
             video_id=video_id,
@@ -630,6 +778,7 @@ def youtube_update(video_id: str, req: YouTubeUpdateReq) -> dict[str, Any]:
             tags=req.tags,
             privacy_status=req.privacy_status,
             category_id=req.category_id,
+            made_for_kids=req.made_for_kids,
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc

@@ -121,8 +121,11 @@ class YouTubeConnector(ChannelConnector):
                     "title": snip.get("title") or "",
                     "description": snip.get("description") or "",
                     "tags": snip.get("tags") or [],
+                    "category_id": snip.get("categoryId") or "10",
                     "published_at": snip.get("publishedAt") or "",
                     "privacy_status": st.get("privacyStatus") or "unknown",
+                    "publish_at": st.get("publishAt") or "",
+                    "made_for_kids": bool(st.get("selfDeclaredMadeForKids", False)),
                     "upload_status": st.get("uploadStatus") or "unknown",
                     "duration": (item.get("contentDetails") or {}).get("duration") or "",
                     "thumbnail_url": thumb_url,
@@ -134,6 +137,22 @@ class YouTubeConnector(ChannelConnector):
             )
         return out
 
+    def add_to_playlist(self, video_id: str, playlist_id: str) -> None:
+        if not playlist_id.strip():
+            return
+        service = self._build_service()
+        if service is None:
+            raise RuntimeError(f"YouTube token missing or invalid ({self.token_file})")
+        service.playlistItems().insert(
+            part="snippet",
+            body={
+                "snippet": {
+                    "playlistId": playlist_id.strip(),
+                    "resourceId": {"kind": "youtube#video", "videoId": video_id},
+                }
+            },
+        ).execute()
+
     def upload_video(
         self,
         file_path: str | Path,
@@ -142,6 +161,9 @@ class YouTubeConnector(ChannelConnector):
         tags: list[str] | None = None,
         privacy_status: str = "unlisted",
         category_id: str = "10",
+        publish_at: str | None = None,
+        made_for_kids: bool = False,
+        playlist_id: str | None = None,
     ) -> dict[str, Any]:
         service = self._build_service()
         if service is None:
@@ -153,6 +175,14 @@ class YouTubeConnector(ChannelConnector):
 
         from googleapiclient.http import MediaFileUpload
 
+        status_body: dict[str, Any] = {
+            "privacyStatus": privacy_status,
+            "selfDeclaredMadeForKids": made_for_kids,
+        }
+        if publish_at:
+            status_body["publishAt"] = publish_at
+            status_body["privacyStatus"] = "private"
+
         body = {
             "snippet": {
                 "title": title,
@@ -160,10 +190,7 @@ class YouTubeConnector(ChannelConnector):
                 "tags": tags or [],
                 "categoryId": category_id,
             },
-            "status": {
-                "privacyStatus": privacy_status,
-                "selfDeclaredMadeForKids": False,
-            },
+            "status": status_body,
         }
         media = MediaFileUpload(str(path), chunksize=1024 * 1024, resumable=True)
         request = service.videos().insert(part="snippet,status", body=body, media_body=media)
@@ -173,10 +200,14 @@ class YouTubeConnector(ChannelConnector):
             _, response = request.next_chunk()
 
         vid = response.get("id")
+        if vid and playlist_id:
+            self.add_to_playlist(vid, playlist_id)
+
         return {
             "id": vid,
             "title": title,
-            "privacy_status": privacy_status,
+            "privacy_status": status_body["privacyStatus"],
+            "publish_at": publish_at or "",
             "url": f"https://www.youtube.com/watch?v={vid}" if vid else "",
         }
 
@@ -188,6 +219,7 @@ class YouTubeConnector(ChannelConnector):
         tags: list[str] | None = None,
         privacy_status: str = "unlisted",
         category_id: str = "10",
+        made_for_kids: bool = False,
     ) -> dict[str, Any]:
         service = self._build_service()
         if service is None:
@@ -203,6 +235,7 @@ class YouTubeConnector(ChannelConnector):
             },
             "status": {
                 "privacyStatus": privacy_status,
+                "selfDeclaredMadeForKids": made_for_kids,
             },
         }
         res = service.videos().update(part="snippet,status", body=body).execute()
