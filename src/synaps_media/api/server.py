@@ -233,10 +233,10 @@ def web_ui() -> str:
         }
         pBody.innerHTML = pRows.join('') || '<tr><td colspan="4" class="meta">Keine Posts</td></tr>';
 
-        document.getElementById('exports-meta').textContent = `${e.base_dir||''} · ${e.count||0} Bundles`;
+        const exItems = e.items || []; document.getElementById('exports-meta').textContent = `${e.base||e.base_dir||''} · ${exItems.length} Bundles`;
         const eBody = document.querySelector('#exports-table tbody');
         const eRows = [];
-        for (const b of (e.items||[])) {
+        for (const b of exItems) {
           const meta = b.meta || {};
           const audio = (b.files||[]).find(f => f.endsWith('.mp3')) || '';
           const dl = audio ? `<a href="/api/v1/exports/${encodeURIComponent(b.name)}/${encodeURIComponent(audio)}" download>${esc(audio)}</a>` : '-';
