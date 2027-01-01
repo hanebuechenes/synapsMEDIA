@@ -2,6 +2,7 @@ import re
 from typing import Any
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
+from synaps_media.connectors.youtube import YouTubeConnector
 import psycopg
 from pydantic import BaseModel, Field
 
@@ -83,6 +84,35 @@ def web_ui() -> str:
     </div>
   </section>
 
+    <section class="card" id="yt-studio-card" style="grid-column: 1 / -1; margin-top: 16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div>
+          <h2 style="margin:0;">YouTube Studio</h2>
+          <div id="yt-auth-meta" class="meta">Lade Channel-Status...</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" onclick="syncYtStats()">Stats Sync</button>
+          <button type="button" onclick="loadYtData()">Videos Reload</button>
+        </div>
+      </div>
+      <form id="yt-upload-form" onsubmit="uploadYtVideo(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px;">
+        <input id="yt-title" placeholder="Titel" required />
+        <input id="yt-file-path" placeholder="Lokaler Pfad (/opt/synapsMEDIA/exports/...)" required />
+        <select id="yt-privacy">
+          <option value="unlisted">unlisted</option>
+          <option value="private">private</option>
+          <option value="public">public</option>
+        </select>
+        <input id="yt-tags" placeholder="Tags (Komma-getrennt)" />
+        <input id="yt-desc" placeholder="Beschreibung" style="grid-column:1 / -2;" />
+        <button type="submit">Upload zu YouTube</button>
+      </form>
+      <div id="yt-msg" class="meta" style="margin-top:8px;"></div>
+      <table id="yt-videos-table" style="margin-top:10px;">
+        <thead><tr><th>Video</th><th>Privacy</th><th>Views</th><th>Likes</th><th>Comments</th><th>Aktionen</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
     <section class="card" id="exports-card" style="grid-column: 1 / -1; margin-top: 16px;">
       <h2>Export Bundles</h2>
       <div id="exports-meta" class="meta"></div>
@@ -152,7 +182,86 @@ def web_ui() -> str:
     }
     refreshAll();
     setInterval(refreshAll, 15000);
-  </script>
+  
+async function loadYtData() {
+  const meta = document.getElementById('yt-auth-meta');
+  const body = document.querySelector('#yt-videos-table tbody');
+  if (!meta || !body) return;
+  try {
+    const [stR, vR] = await Promise.all([
+      fetch('/api/v1/youtube/status'),
+      fetch('/api/v1/youtube/videos?limit=25'),
+    ]);
+    const st = await stR.json();
+    const v = await vR.json();
+    meta.textContent = st.authenticated
+      ? `Kanal: ${st.channel_title || st.channel_id} · Token OK`
+      : `Token fehlt/ungueltig (${st.token_file})`;
+    body.innerHTML = (v.items || []).map(it => `
+      <tr>
+        <td><a href="${it.url}" target="_blank" rel="noreferrer">${it.title}</a><br><span class="meta">${it.id}</span></td>
+        <td>
+          <select id="priv-${it.id}">
+            <option value="private" ${it.privacy_status==='private'?'selected':''}>private</option>
+            <option value="unlisted" ${it.privacy_status==='unlisted'?'selected':''}>unlisted</option>
+            <option value="public" ${it.privacy_status==='public'?'selected':''}>public</option>
+          </select>
+        </td>
+        <td>${it.views}</td><td>${it.likes}</td><td>${it.comments}</td>
+        <td style="display:flex;gap:6px;">
+          <button type="button" onclick="saveYtVideo('${it.id}', ${JSON.stringify(it.title)}, ${JSON.stringify(it.description || '')})">Save</button>
+          <button type="button" onclick="deleteYtVideo('${it.id}')">Del</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    meta.textContent = 'YouTube API Fehler: ' + err;
+  }
+}
+async function uploadYtVideo(ev) {
+  ev.preventDefault();
+  const msg = document.getElementById('yt-msg');
+  msg.textContent = 'Upload laeuft...';
+  const tags = document.getElementById('yt-tags').value.split(',').map(s => s.trim()).filter(Boolean);
+  const r = await fetch('/api/v1/youtube/upload', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      title: document.getElementById('yt-title').value,
+      file_path: document.getElementById('yt-file-path').value,
+      privacy_status: document.getElementById('yt-privacy').value,
+      description: document.getElementById('yt-desc').value,
+      tags,
+    }),
+  });
+  const data = await r.json();
+  msg.textContent = r.ok ? `Upload OK: ${data.url || data.id}` : `Fehler: ${data.detail || JSON.stringify(data)}`;
+  await loadYtData();
+}
+async function saveYtVideo(id, title, description) {
+  const privacy_status = document.getElementById('priv-' + id).value;
+  const r = await fetch('/api/v1/youtube/videos/' + encodeURIComponent(id), {
+    method: 'PATCH',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({title, description, privacy_status}),
+  });
+  document.getElementById('yt-msg').textContent = r.ok ? `Gespeichert: ${id}` : 'Update fehlgeschlagen';
+  await loadYtData();
+}
+async function deleteYtVideo(id) {
+  const r = await fetch('/api/v1/youtube/videos/' + encodeURIComponent(id), {method: 'DELETE'});
+  document.getElementById('yt-msg').textContent = r.ok ? `Geloescht: ${id}` : 'Delete fehlgeschlagen';
+  await loadYtData();
+}
+async function syncYtStats() {
+  const r = await fetch('/api/v1/youtube/sync-stats', {method: 'POST'});
+  const d = await r.json();
+  document.getElementById('yt-msg').textContent = `Stats Sync: ${d.synced_targets || 0} Targets`;
+  await Promise.all([refresh(), loadYtData()]);
+}
+
+loadYtData();
+</script>
 </body>
 </html>"""
 
@@ -449,3 +558,116 @@ def interactions_summary() -> dict[str, Any]:
             for r in rows
         ]
     }
+
+
+class YouTubeUploadReq(BaseModel):
+    title: str
+    file_path: str
+    description: str = ""
+    tags: list[str] = []
+    privacy_status: str = "unlisted"
+    category_id: str = "10"
+
+
+class YouTubeUpdateReq(BaseModel):
+    title: str
+    description: str = ""
+    tags: list[str] = []
+    privacy_status: str = "unlisted"
+    category_id: str = "10"
+
+
+def _allowed_yt_file(file_path: str) -> _Path:
+    target = _Path(file_path).resolve()
+    roots = [
+        _Path(os.environ.get("SYNAPS_MEDIA_EXPORT_DIR", "/opt/synapsMEDIA/exports")).resolve(),
+        _Path("/var/lib/synaps-media").resolve(),
+        _Path("/mnt/nfs/musik").resolve(),
+    ]
+    if not any(target == r or r in target.parents for r in roots):
+        raise HTTPException(status_code=400, detail="File path outside allowed media roots")
+    if not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="Media file not found")
+    return target
+
+
+@app.get("/api/v1/youtube/status")
+def youtube_status() -> dict[str, Any]:
+    return YouTubeConnector().status()
+
+
+@app.get("/api/v1/youtube/videos")
+def youtube_videos(limit: int = 25) -> dict[str, Any]:
+    try:
+        return {"items": YouTubeConnector().list_videos(max_results=limit)}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/youtube/upload")
+def youtube_upload(req: YouTubeUploadReq) -> dict[str, Any]:
+    target = _allowed_yt_file(req.file_path)
+    try:
+        return YouTubeConnector().upload_video(
+            file_path=target,
+            title=req.title,
+            description=req.description,
+            tags=req.tags,
+            privacy_status=req.privacy_status,
+            category_id=req.category_id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.patch("/api/v1/youtube/videos/{video_id}")
+def youtube_update(video_id: str, req: YouTubeUpdateReq) -> dict[str, Any]:
+    try:
+        return YouTubeConnector().update_video(
+            video_id=video_id,
+            title=req.title,
+            description=req.description,
+            tags=req.tags,
+            privacy_status=req.privacy_status,
+            category_id=req.category_id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.delete("/api/v1/youtube/videos/{video_id}")
+def youtube_delete(video_id: str) -> dict[str, Any]:
+    try:
+        YouTubeConnector().delete_video(video_id=video_id)
+        return {"deleted": True, "id": video_id}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/youtube/sync-stats")
+def youtube_sync_stats() -> dict[str, Any]:
+    conn_yt = YouTubeConnector()
+    synced = 0
+    with psycopg.connect(settings.db_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, external_id FROM synaps_media.post_targets
+                WHERE channel = 'youtube' AND external_id IS NOT NULL AND external_id <> ''
+                """
+            )
+            for target_id, ext_id in cur.fetchall():
+                for ev in conn_yt.fetch_interactions(ext_id):
+                    cur.execute(
+                        """
+                        INSERT INTO synaps_media.interactions
+                            (post_target_id, channel, interaction_type, value_numeric, external_event_id)
+                        VALUES (%s, 'youtube', %s, %s, %s)
+                        ON CONFLICT (external_event_id) DO UPDATE
+                        SET value_numeric = EXCLUDED.value_numeric, captured_at = now()
+                        """,
+                        (target_id, ev["interaction_type"], ev["value_numeric"], ev["external_event_id"]),
+                    )
+                synced += 1
+        conn.commit()
+    return {"synced_targets": synced}
