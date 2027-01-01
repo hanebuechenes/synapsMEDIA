@@ -683,7 +683,6 @@ def _media_roots() -> list[_Path]:
     return [
         _Path(os.environ.get("SYNAPS_MEDIA_EXPORT_DIR", "/opt/synapsMEDIA/exports")).resolve(),
         _Path("/var/lib/synaps-media").resolve(),
-        _Path("/mnt/nfs/musik").resolve(),
     ]
 
 
