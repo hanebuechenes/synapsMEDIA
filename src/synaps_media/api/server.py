@@ -193,38 +193,79 @@ def brain_webhook(
     if settings.brain_webhook_secret and x_synaps_signature != settings.brain_webhook_secret:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
+    ext = payload.asset_file_path.rsplit(".", 1)[-1].lower() if "." in payload.asset_file_path else "bin"
+
     with psycopg.connect(settings.db_dsn) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                INSERT INTO synaps_media.media_assets
-                    (source_system, source_ref_id, storage_tier, file_path, format)
-                VALUES (%s, %s, 'local_rpool', %s, %s)
-                RETURNING id
+                SELECT id FROM synaps_media.media_assets
+                WHERE source_system = %s AND source_ref_id = %s AND file_path = %s
+                LIMIT 1
                 """,
-                (
-                    payload.source_system,
-                    payload.product_slug,
-                    payload.asset_file_path,
-                    payload.asset_file_path.rsplit(".", 1)[-1].lower(),
-                ),
+                (payload.source_system, payload.product_slug, payload.asset_file_path),
             )
-            asset_id = cur.fetchone()[0]
+            row = cur.fetchone()
+            if row:
+                asset_id = row[0]
+            else:
+                cur.execute(
+                    """
+                    INSERT INTO synaps_media.media_assets
+                        (source_system, source_ref_id, storage_tier, file_path, format)
+                    VALUES (%s, %s, 'local_rpool', %s, %s)
+                    RETURNING id
+                    """,
+                    (payload.source_system, payload.product_slug, payload.asset_file_path, ext),
+                )
+                asset_id = cur.fetchone()[0]
 
             cur.execute(
                 """
-                INSERT INTO synaps_media.posts
-                    (brain_product_slug, title, caption, hashtags, status)
-                VALUES (%s, %s, %s, %s, 'draft')
-                RETURNING id
+                SELECT id FROM synaps_media.posts
+                WHERE brain_product_slug = %s
+                LIMIT 1
                 """,
-                (payload.product_slug, payload.title, payload.caption, payload.hashtags),
+                (payload.product_slug,),
             )
-            post_id = cur.fetchone()[0]
+            prow = cur.fetchone()
+            if prow:
+                post_id = prow[0]
+                cur.execute(
+                    """
+                    UPDATE synaps_media.posts
+                    SET title = %s, caption = %s, hashtags = %s, updated_at = now()
+                    WHERE id = %s
+                    """,
+                    (payload.title, payload.caption, payload.hashtags, post_id),
+                )
+            else:
+                cur.execute(
+                    """
+                    INSERT INTO synaps_media.posts
+                        (brain_product_slug, title, caption, hashtags, status)
+                    VALUES (%s, %s, %s, %s, 'draft')
+                    RETURNING id
+                    """,
+                    (payload.product_slug, payload.title, payload.caption, payload.hashtags),
+                )
+                post_id = cur.fetchone()[0]
 
             clip_ids = []
             for ch in payload.channels:
                 variant_key = f"{ch}_hook_15s"
+                cur.execute(
+                    """
+                    SELECT clip_variant_id FROM synaps_media.post_targets
+                    WHERE post_id = %s AND channel = %s
+                    """,
+                    (post_id, ch),
+                )
+                trow = cur.fetchone()
+                if trow and trow[0]:
+                    clip_ids.append(str(trow[0]))
+                    continue
+
                 cur.execute(
                     """
                     INSERT INTO synaps_media.clip_variants
@@ -243,6 +284,7 @@ def brain_webhook(
                     INSERT INTO synaps_media.post_targets
                         (post_id, clip_variant_id, channel, publish_mode, status)
                     VALUES (%s, %s, %s, %s, 'pending')
+                    ON CONFLICT (post_id, channel) DO NOTHING
                     """,
                     (post_id, clip_id, ch, mode),
                 )
@@ -255,7 +297,6 @@ def brain_webhook(
         "asset_id": str(asset_id),
         "queued_clips": clip_ids,
     }
-
 
 @app.post("/api/v1/clips")
 def create_clip(req: ClipRequest) -> dict[str, Any]:
