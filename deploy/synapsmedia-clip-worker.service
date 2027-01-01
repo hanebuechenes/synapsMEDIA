@@ -1,0 +1,18 @@
+[Unit]
+Description=synapsMEDIA Audio Clip Worker
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/synapsMEDIA
+EnvironmentFile=/opt/synapsMEDIA/.env
+Environment=PYTHONPATH=/opt/synapsMEDIA/src
+ExecStart=/opt/synapsMEDIA/.venv/bin/python -u /opt/synapsMEDIA/src/synaps_media/workers/clip_worker.py
+CPUQuota=150%
+MemoryMax=2G
+Nice=10
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

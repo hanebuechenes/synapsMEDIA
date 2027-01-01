@@ -1,0 +1,15 @@
+[Unit]
+Description=synapsMEDIA API Service (Port 8101)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/synapsMEDIA
+EnvironmentFile=/opt/synapsMEDIA/.env
+Environment=PYTHONPATH=/opt/synapsMEDIA/src
+ExecStart=/opt/synapsMEDIA/.venv/bin/uvicorn synaps_media.api.server:app --host 0.0.0.0 --port 8101
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
