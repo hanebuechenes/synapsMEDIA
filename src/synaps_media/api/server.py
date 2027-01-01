@@ -176,7 +176,8 @@ def web_ui() -> str:
         <label class="field c-4"><span>Publish At (ISO UTC, setzt private)</span><input id="yt-publish-at" placeholder="2027-01-10T18:00:00Z" /></label>
         <label class="chk c-2"><input type="checkbox" id="yt-kids" /> Made for kids</label>
 
-        <label class="field c-10"><span>Beschreibung</span><textarea id="yt-desc" placeholder="Tracklist, Infos, Links..."></textarea></label>
+        <label class="field c-4"><span>Brain Product Slug (opt. DB-Link)</span><input id="yt-product-slug" placeholder="synapsbinaural-09" /></label>
+        <label class="field c-6"><span>Beschreibung</span><textarea id="yt-desc" placeholder="Tracklist, Infos, Links..."></textarea></label>
         <div class="field c-2" style="justify-content:flex-end;">
           <button type="submit" class="primary">Upload / Publish</button>
         </div>
@@ -263,7 +264,7 @@ def web_ui() -> str:
       if (!v) return;
       document.getElementById('yt-file-path').value = v;
       if (!document.getElementById('yt-title').value) {
-        const base = v.split('/').pop().replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        const base = v.split('/').pop().split('.').slice(0, -1).join('.') .replace(/[_-]+/g, ' ');
         document.getElementById('yt-title').value = base;
       }
       if (v.toLowerCase().endsWith('.flac')) {
@@ -666,6 +667,7 @@ class YouTubeUploadReqV2(BaseModel):
     playlist_id: str | None = None
     publish_at: str | None = None
     made_for_kids: bool = False
+    product_slug: str | None = None
 
 
 class YouTubeUpdateReqV2(BaseModel):
@@ -753,7 +755,7 @@ def youtube_upload(req: YouTubeUploadReqV2) -> dict[str, Any]:
             check=True,
         )
     try:
-        return YouTubeConnector().upload_video(
+        uploaded = YouTubeConnector().upload_video(
             file_path=upload_path,
             title=req.title,
             description=req.description,
@@ -764,6 +766,34 @@ def youtube_upload(req: YouTubeUploadReqV2) -> dict[str, Any]:
             made_for_kids=req.made_for_kids,
             playlist_id=req.playlist_id,
         )
+        slug = (req.product_slug or "").strip()
+        vid = uploaded.get("id")
+        if slug and vid:
+            with psycopg.connect(settings.db_dsn) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO synaps_media.posts (brain_product_slug, title)
+                        VALUES (%s, %s)
+                        ON CONFLICT (brain_product_slug) DO UPDATE
+                        SET title = COALESCE(EXCLUDED.title, synaps_media.posts.title)
+                        RETURNING id
+                        """,
+                        (slug, req.title),
+                    )
+                    post_id = cur.fetchone()[0]
+                    cur.execute(
+                        """
+                        INSERT INTO synaps_media.post_targets (post_id, channel, external_id, status)
+                        VALUES (%s, 'youtube', %s, 'sent')
+                        ON CONFLICT (post_id, channel) DO UPDATE
+                        SET external_id = EXCLUDED.external_id, status = 'sent'
+                        """,
+                        (post_id, vid),
+                    )
+                conn.commit()
+            uploaded["linked_product_slug"] = slug
+        return uploaded
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
